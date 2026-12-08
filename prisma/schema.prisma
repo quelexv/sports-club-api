@@ -1,0 +1,65 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  user
+  admin
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  name         String
+  role         Role      @default(user)
+  passwordHash String
+  bookings     Booking[]
+  createdAt    DateTime  @default(now())
+}
+
+model Club {
+  id          Int       @id @default(autoincrement())
+  name        String
+  city        String
+  description String?
+  coaches     Coach[]
+  sessions    Session[]
+  createdAt   DateTime  @default(now())
+}
+
+model Coach {
+  id        Int       @id @default(autoincrement())
+  name      String
+  specialty String
+  clubId    Int
+  club      Club      @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  sessions  Session[]
+}
+
+model Session {
+  id        Int       @id @default(autoincrement())
+  title     String
+  startsAt  DateTime
+  capacity  Int
+  clubId    Int
+  coachId   Int
+  club      Club      @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  coach     Coach     @relation(fields: [coachId], references: [id], onDelete: Restrict)
+  bookings  Booking[]
+  @@index([clubId, startsAt])
+}
+
+model Booking {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  sessionId Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  @@unique([userId, sessionId])
+}

@@ -1,0 +1,20 @@
+import { Router } from 'express';
+import { requireAuth, requireRole } from '../middleware/auth.js';
+import * as c from '../controllers/apiControllers.js';
+
+export const router = Router();
+router.post('/auth/register', c.register);
+router.post('/auth/login', c.login);
+router.get('/clubs', c.listClubs);
+router.get('/clubs/:id', c.getClub);
+router.post('/clubs', requireAuth, requireRole('admin'), c.createClub);
+router.patch('/clubs/:id', requireAuth, requireRole('admin'), c.updateClub);
+router.delete('/clubs/:id', requireAuth, requireRole('admin'), c.deleteClub);
+router.get('/coaches', c.listCoaches);
+router.post('/coaches', requireAuth, requireRole('admin'), c.createCoach);
+router.get('/sessions', c.listSessions);
+router.get('/sessions/:id', c.getSession);
+router.post('/sessions', requireAuth, requireRole('admin'), c.createSession);
+router.get('/bookings/me', requireAuth, c.myBookings);
+router.post('/bookings', requireAuth, c.createBooking);
+router.delete('/bookings/:id', requireAuth, c.deleteBooking);
