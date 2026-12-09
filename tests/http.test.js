@@ -23,6 +23,18 @@ test('unknown route returns JSON 404', () => withServer(async base => {
   assert.match(response.headers.get('content-type'), /application\/json/);
 }));
 
+test('website and its assets are served by the API server', () => withServer(async base => {
+  const page = await fetch(base);
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('content-type'), /text\/html/);
+  assert.match(await page.text(), /Sports Clubs — панель API/);
+  for (const asset of ['/styles.css', '/app.js']) {
+    const response = await fetch(`${base}${asset}`);
+    assert.equal(response.status, 200, asset);
+    assert.ok((await response.text()).length > 100, asset);
+  }
+}));
+
 test('registration rejects client-supplied admin role before database access', () => withServer(async base => {
   const response = await fetch(`${base}/api/auth/register`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },

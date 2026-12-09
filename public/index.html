@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c1d30">
+  <meta name="description" content="Веб-интерфейс для демонстрации REST API спортивных клубов">
+  <title>Sports Clubs — панель API</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#overview" aria-label="Sports Clubs, главная">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span><strong>Sports Clubs</strong><small>REST API / demo</small></span>
+      </a>
+      <p class="side-label">РАБОЧЕЕ ПРОСТРАНСТВО</p>
+      <nav class="side-nav" aria-label="Основная навигация">
+        <button type="button" data-view="overview" class="nav-item active"><span class="nav-icon">▦</span>Обзор</button>
+        <button type="button" data-view="clubs" class="nav-item"><span class="nav-icon">⌂</span>Клубы</button>
+        <button type="button" data-view="sessions" class="nav-item"><span class="nav-icon">◷</span>Занятия</button>
+        <button type="button" data-view="bookings" class="nav-item"><span class="nav-icon">✓</span>Мои записи</button>
+        <button type="button" data-view="admin" class="nav-item" id="admin-nav"><span class="nav-icon">⚙</span>Администрирование</button>
+        <button type="button" data-view="activity" class="nav-item"><span class="nav-icon">⌘</span>Журнал API <span id="log-count" class="nav-count">0</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="side-note"><span class="pulse-dot"></span><span>Сайт отправляет реальные HTTP-запросы к локальному API</span></div>
+        <a href="https://github.com/quelexv/sports-club-api" target="_blank" rel="noreferrer" class="repo-link">Исходный код на GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+    </aside>
+
+    <div class="main-shell">
+      <header class="topbar">
+        <button type="button" class="mobile-menu icon-button" id="menu-button" aria-label="Открыть меню" aria-expanded="false">☰</button>
+        <div class="breadcrumb">Проект <span>/</span> <strong id="breadcrumb-current">Обзор</strong></div>
+        <div class="top-actions">
+          <span class="api-status" id="api-status"><span class="status-dot"></span><span>Проверка API</span></span>
+          <button type="button" id="refresh-button" class="icon-button refresh-button" title="Обновить данные" aria-label="Обновить данные">↻</button>
+          <button type="button" id="auth-button" class="account-button">Войти</button>
+        </div>
+      </header>
+      <main id="main-content" tabindex="-1"></main>
+    </div>
+  </div>
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+  <div id="modal-root"></div>
+</body>
+</html>

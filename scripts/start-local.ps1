@@ -1,0 +1,80 @@
+$ErrorActionPreference = 'Stop'
+$project = Split-Path -Parent $PSScriptRoot
+$postgresBin = if ($env:POSTGRES_BIN) { $env:POSTGRES_BIN } else { 'C:\Program Files\PostgreSQL\19\bin' }
+$initdb = Join-Path $postgresBin 'initdb.exe'
+$pgctl = Join-Path $postgresBin 'pg_ctl.exe'
+$pgIsReady = Join-Path $postgresBin 'pg_isready.exe'
+$psql = Join-Path $postgresBin 'psql.exe'
+$createdb = Join-Path $postgresBin 'createdb.exe'
+$data = Join-Path $project '.local-postgres'
+$envFile = Join-Path $project '.env'
+$pgLog = Join-Path $project '.local-postgres.log'
+
+foreach ($file in @($initdb, $pgctl, $pgIsReady, $psql, $createdb)) {
+  if (-not (Test-Path -LiteralPath $file)) { throw "PostgreSQL not found: $file. Install PostgreSQL 19 or set POSTGRES_BIN." }
+}
+Set-Location -LiteralPath $project
+
+if (-not (Test-Path -LiteralPath (Join-Path $data 'PG_VERSION'))) {
+  Write-Host 'Creating a local PostgreSQL cluster for the demo...'
+  & $initdb -D $data -U postgres -E UTF8 --auth-local=trust --auth-host=trust | Out-Host
+  if ($LASTEXITCODE -ne 0) { throw 'Could not create local PostgreSQL cluster.' }
+  Add-Content -LiteralPath (Join-Path $data 'postgresql.conf') -Value "`nlisten_addresses = '127.0.0.1'`nport = 5433`n"
+}
+
+& $pgctl -D $data status *> $null
+if ($LASTEXITCODE -ne 0) {
+  Write-Host 'Starting PostgreSQL on 127.0.0.1:5433...'
+  Start-Process -FilePath $pgctl -ArgumentList "-D `"$data`" -l `"$pgLog`" -w start" -WindowStyle Hidden | Out-Null
+  $ready = $false
+  for ($attempt = 0; $attempt -lt 30; $attempt++) {
+    & $pgIsReady -h 127.0.0.1 -p 5433 -q
+    if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+    Start-Sleep -Seconds 1
+  }
+  if (-not $ready) { throw "Could not start PostgreSQL. Check $pgLog" }
+}
+
+$databaseExists = & $psql -h 127.0.0.1 -p 5433 -U postgres -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'sports_clubs'"
+if ($LASTEXITCODE -ne 0) { throw 'Could not connect to local PostgreSQL.' }
+if ([string]$databaseExists -ne '1') {
+  & $createdb -h 127.0.0.1 -p 5433 -U postgres sports_clubs
+  if ($LASTEXITCODE -ne 0) { throw 'Could not create the sports_clubs database.' }
+}
+
+if (-not (Test-Path -LiteralPath $envFile)) {
+  $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+  $secretBytes = New-Object byte[] 32
+  $passwordBytes = New-Object byte[] 16
+  $rng.GetBytes($secretBytes)
+  $rng.GetBytes($passwordBytes)
+  $secret = -join ($secretBytes | ForEach-Object { $_.ToString('x2') })
+  $adminPassword = -join ($passwordBytes | ForEach-Object { $_.ToString('x2') })
+  $rng.Dispose()
+  @"
+DATABASE_URL="postgresql://postgres@127.0.0.1:5433/sports_clubs?schema=public"
+JWT_SECRET="$secret"
+PORT=3000
+SEED_ADMIN_EMAIL="admin@example.test"
+SEED_ADMIN_PASSWORD="$adminPassword"
+"@ | Set-Content -LiteralPath $envFile -Encoding ascii
+  Write-Host 'Created .env with a unique admin password. This file is ignored by Git.'
+}
+
+if (-not (Test-Path -LiteralPath (Join-Path $project 'node_modules'))) {
+  npm install
+  if ($LASTEXITCODE -ne 0) { throw 'npm install failed.' }
+}
+npm run db:generate
+if ($LASTEXITCODE -ne 0) { throw 'Prisma generation failed.' }
+npx prisma migrate deploy
+if ($LASTEXITCODE -ne 0) { throw 'Database migration failed.' }
+npm run db:seed
+if ($LASTEXITCODE -ne 0) { throw 'Admin seed failed.' }
+npm run db:demo
+if ($LASTEXITCODE -ne 0) { throw 'Demo seed failed.' }
+Write-Host ''
+Write-Host 'Site: http://localhost:3000'
+Write-Host 'Admin: admin@example.test. The password is in .env.'
+Write-Host 'To stop the server, press Ctrl+C. To restart later, open start-site.cmd.'
+npm start

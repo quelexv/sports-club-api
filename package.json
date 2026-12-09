@@ -9,6 +9,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "node prisma/seed.js",
+    "db:demo": "node prisma/demo.js",
+    "verify:live": "node scripts/verify-live.mjs",
     "test": "node --test"
   },
   "prisma": { "seed": "node prisma/seed.js" },

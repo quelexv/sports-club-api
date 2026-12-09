@@ -15,6 +15,7 @@ export async function updateClub(id, data) {
   return prisma.club.update({ where: { id }, data });
 }
 export async function deleteClub(id) {
-  await getClub(id);
+  const club = await getClub(id);
+  if (club.coaches.length || club.sessions.length) throw new HttpError(409, 'Сначала удалите связанные данные клуба');
   await prisma.club.delete({ where: { id } });
 }
