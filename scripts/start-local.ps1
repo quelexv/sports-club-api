@@ -40,6 +40,10 @@ if (-not (Test-Path -LiteralPath (Join-Path $data 'PG_VERSION'))) {
 
 & $pgctl -D $data status *> $null
 if ($LASTEXITCODE -ne 0) {
+  & $pgIsReady -h 127.0.0.1 -p 5433 -q
+  if ($LASTEXITCODE -eq 0) {
+    throw 'PostgreSQL from another project folder already uses port 5433. Start the site from that folder instead.'
+  }
   Write-Host 'Starting PostgreSQL on 127.0.0.1:5433...'
   Start-Process -FilePath $pgctl -ArgumentList "-D `"$data`" -l `"$pgLog`" -w start" -WindowStyle Hidden | Out-Null
   $ready = $false
@@ -77,8 +81,11 @@ SEED_ADMIN_PASSWORD="$adminPassword"
   Write-Host 'Created .env with a unique admin password. This file is ignored by Git.'
 }
 
-if (-not (Test-Path -LiteralPath $setupMarker) -or -not (Test-Path -LiteralPath (Join-Path $project 'node_modules'))) {
-  if (-not (Test-Path -LiteralPath (Join-Path $project 'node_modules'))) {
+$dependenciesReady = (Test-Path -LiteralPath (Join-Path $project 'node_modules\express\index.js')) -and
+  (Test-Path -LiteralPath (Join-Path $project 'node_modules\@prisma\client\package.json'))
+if (-not (Test-Path -LiteralPath $setupMarker) -or -not $dependenciesReady) {
+  if (-not $dependenciesReady) {
+    Write-Host 'Installing missing Node.js dependencies...'
     npm install
     if ($LASTEXITCODE -ne 0) { throw 'npm install failed.' }
   }
@@ -101,3 +108,4 @@ if ($OpenBrowser) {
   Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$browserHelper`"" -WindowStyle Hidden | Out-Null
 }
 npm start
+if ($LASTEXITCODE -ne 0) { throw "Server exited with code $LASTEXITCODE. Read the error above." }
