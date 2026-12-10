@@ -1,3 +1,6 @@
+[CmdletBinding()]
+param([switch]$OpenBrowser)
+
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
 $postgresBin = if ($env:POSTGRES_BIN) { $env:POSTGRES_BIN } else { 'C:\Program Files\PostgreSQL\19\bin' }
@@ -9,11 +12,24 @@ $createdb = Join-Path $postgresBin 'createdb.exe'
 $data = Join-Path $project '.local-postgres'
 $envFile = Join-Path $project '.env'
 $pgLog = Join-Path $project '.local-postgres.log'
+$setupMarker = Join-Path $project '.local-setup-complete'
 
 foreach ($file in @($initdb, $pgctl, $pgIsReady, $psql, $createdb)) {
   if (-not (Test-Path -LiteralPath $file)) { throw "PostgreSQL not found: $file. Install PostgreSQL 19 or set POSTGRES_BIN." }
 }
 Set-Location -LiteralPath $project
+
+try {
+  $existingSite = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:3000/' -TimeoutSec 2
+  if ($existingSite.StatusCode -eq 200 -and $existingSite.Content -match 'Sports Clubs') {
+    Write-Host 'Site is already running at http://localhost:3000'
+    if ($OpenBrowser) { Start-Process 'http://localhost:3000' }
+    exit 0
+  }
+  throw 'Port 3000 is used by another program. Close it and try again.'
+} catch [System.Net.WebException] {
+  if ($_.Exception.Response) { throw 'Port 3000 is used by another program. Close it and try again.' }
+}
 
 if (-not (Test-Path -LiteralPath (Join-Path $data 'PG_VERSION'))) {
   Write-Host 'Creating a local PostgreSQL cluster for the demo...'
@@ -61,20 +77,27 @@ SEED_ADMIN_PASSWORD="$adminPassword"
   Write-Host 'Created .env with a unique admin password. This file is ignored by Git.'
 }
 
-if (-not (Test-Path -LiteralPath (Join-Path $project 'node_modules'))) {
-  npm install
-  if ($LASTEXITCODE -ne 0) { throw 'npm install failed.' }
+if (-not (Test-Path -LiteralPath $setupMarker) -or -not (Test-Path -LiteralPath (Join-Path $project 'node_modules'))) {
+  if (-not (Test-Path -LiteralPath (Join-Path $project 'node_modules'))) {
+    npm install
+    if ($LASTEXITCODE -ne 0) { throw 'npm install failed.' }
+  }
+  npm run db:generate
+  if ($LASTEXITCODE -ne 0) { throw 'Prisma generation failed.' }
+  npx prisma migrate deploy
+  if ($LASTEXITCODE -ne 0) { throw 'Database migration failed.' }
+  npm run db:seed
+  if ($LASTEXITCODE -ne 0) { throw 'Admin seed failed.' }
+  npm run db:demo
+  if ($LASTEXITCODE -ne 0) { throw 'Demo seed failed.' }
+  Set-Content -LiteralPath $setupMarker -Value 'Ready' -Encoding ascii
 }
-npm run db:generate
-if ($LASTEXITCODE -ne 0) { throw 'Prisma generation failed.' }
-npx prisma migrate deploy
-if ($LASTEXITCODE -ne 0) { throw 'Database migration failed.' }
-npm run db:seed
-if ($LASTEXITCODE -ne 0) { throw 'Admin seed failed.' }
-npm run db:demo
-if ($LASTEXITCODE -ne 0) { throw 'Demo seed failed.' }
 Write-Host ''
 Write-Host 'Site: http://localhost:3000'
 Write-Host 'Admin: admin@example.test. The password is in .env.'
 Write-Host 'To stop the server, press Ctrl+C. To restart later, open start-site.cmd.'
+if ($OpenBrowser) {
+  $browserHelper = Join-Path $PSScriptRoot 'open-browser.ps1'
+  Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$browserHelper`"" -WindowStyle Hidden | Out-Null
+}
 npm start
